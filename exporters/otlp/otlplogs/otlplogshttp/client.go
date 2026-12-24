@@ -24,6 +24,7 @@ import (
 	"github.com/agoda-com/opentelemetry-logs-go/exporters/otlp/otlplogs/internal"
 	"github.com/agoda-com/opentelemetry-logs-go/exporters/otlp/otlplogs/internal/otlpconfig"
 	"github.com/agoda-com/opentelemetry-logs-go/exporters/otlp/otlplogs/internal/retry"
+	"github.com/klauspost/compress/zstd"
 	"go.opentelemetry.io/otel"
 	collogspb "go.opentelemetry.io/proto/otlp/collector/logs/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
@@ -44,6 +45,14 @@ const contentTypeJson = "application/json"
 var gzPool = sync.Pool{
 	New: func() interface{} {
 		w := gzip.NewWriter(io.Discard)
+		return w
+	},
+}
+
+// NewWriter only fails on invalid options, which are fixed here.
+var zstdPool = sync.Pool{
+	New: func() interface{} {
+		w, _ := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1))
 		return w
 	},
 }
@@ -206,6 +215,26 @@ func (d *httpClient) newRequest(body []byte) (request, error) {
 		}
 		// Close needs to be called to ensure body if fully written.
 		if err := gz.Close(); err != nil {
+			return req, err
+		}
+
+		req.bodyReader = bodyReader(b.Bytes())
+	case ZstdCompression:
+		// Ensure the content length is not used.
+		r.ContentLength = -1
+		r.Header.Set("Content-Encoding", "zstd")
+
+		zw := zstdPool.Get().(*zstd.Encoder)
+		defer zstdPool.Put(zw)
+
+		var b bytes.Buffer
+		zw.Reset(&b)
+
+		if _, err := zw.Write(body); err != nil {
+			return req, err
+		}
+		// Close needs to be called to ensure body if fully written.
+		if err := zw.Close(); err != nil {
 			return req, err
 		}
 

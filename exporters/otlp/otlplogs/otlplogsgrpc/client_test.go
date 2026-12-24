@@ -411,3 +411,26 @@ func TestCustomUserAgent(t *testing.T) {
 	headers := mc.getHeaders()
 	require.Contains(t, headers.Get("user-agent")[0], customUserAgent)
 }
+
+func TestStartZstdCompressionFails(t *testing.T) {
+	client := otlplogsgrpc.NewClient(otlplogsgrpc.WithCompressor("zstd"))
+	err := client.Start(context.Background())
+	if err == nil {
+		t.Fatal("Start with zstd compression: expected error, got nil")
+	}
+	if !strings.Contains(err.Error(), "zstd") {
+		t.Errorf("error %q does not mention zstd", err.Error())
+	}
+}
+
+func TestStartZstdEnvCompressionFails(t *testing.T) {
+	t.Setenv("OTEL_EXPORTER_OTLP_LOGS_COMPRESSION", "zstd")
+	client := otlplogsgrpc.NewClient()
+	err := client.Start(context.Background())
+	if err == nil {
+		t.Fatal("Start with OTEL_EXPORTER_OTLP_LOGS_COMPRESSION=zstd: expected error, got nil")
+	}
+	if !strings.Contains(err.Error(), "zstd") {
+		t.Errorf("error %q does not mention zstd", err.Error())
+	}
+}

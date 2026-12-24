@@ -42,6 +42,7 @@ type grpcClient struct {
 	dialOpts      []grpc.DialOption
 	metadata      metadata.MD
 	exportTimeout time.Duration
+	compression   otlpconfig.Compression
 	requestFunc   retry.RequestFunc
 
 	// stopCtx is used as a parent context for all exports. Therefore, when it
@@ -68,6 +69,7 @@ func NewClient(opts ...Option) *grpcClient {
 	c := &grpcClient{
 		endpoint:      cfg.Logs.Endpoint,
 		exportTimeout: cfg.Logs.Timeout,
+		compression:   cfg.Logs.Compression,
 		requestFunc:   cfg.RetryConfig.RequestFunc(retryable),
 		dialOpts:      cfg.DialOptions,
 		stopCtx:       ctx,
@@ -84,6 +86,10 @@ func NewClient(opts ...Option) *grpcClient {
 
 // Start establishes a gRPC connection to the collector.
 func (c *grpcClient) Start(ctx context.Context) error {
+	// Fail instead of silently exporting uncompressed when zstd was requested.
+	if c.compression == otlpconfig.ZstdCompression {
+		return errors.New("otlplogsgrpc: zstd compression is not supported, use gzip or the OTLP/HTTP client")
+	}
 	if c.conn == nil {
 		// If the caller did not provide a ClientConn when the grpcClient was
 		// created, create one using the configuration they did provide.

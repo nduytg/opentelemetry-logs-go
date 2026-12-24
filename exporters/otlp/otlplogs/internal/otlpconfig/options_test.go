@@ -328,6 +328,34 @@ func TestConfigs(t *testing.T) {
 			},
 		},
 		{
+			name: "Test Environment Compression Zstd",
+			env: map[string]string{
+				"OTEL_EXPORTER_OTLP_LOGS_COMPRESSION": "zstd",
+			},
+			asserts: func(t *testing.T, c *Config, grpcOption bool) {
+				assert.Equal(t, ZstdCompression, c.Logs.Compression)
+			},
+		},
+		{
+			name: "Test Environment Generic Compression Zstd",
+			env: map[string]string{
+				"OTEL_EXPORTER_OTLP_COMPRESSION": "zstd",
+			},
+			asserts: func(t *testing.T, c *Config, grpcOption bool) {
+				assert.Equal(t, ZstdCompression, c.Logs.Compression)
+			},
+		},
+		{
+			name: "Test Environment Signal Specific Compression Overrides Generic",
+			env: map[string]string{
+				"OTEL_EXPORTER_OTLP_COMPRESSION":      "zstd",
+				"OTEL_EXPORTER_OTLP_LOGS_COMPRESSION": "gzip",
+			},
+			asserts: func(t *testing.T, c *Config, grpcOption bool) {
+				assert.Equal(t, GzipCompression, c.Logs.Compression)
+			},
+		},
+		{
 			name: "Test Mixed Environment and With Compression",
 			opts: []GenericOption{
 				WithCompression(NoCompression),

@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- OTLP/HTTP exporter: `zstd` compression via `WithCompression(ZstdCompression)` or `OTEL_EXPORTER_OTLP_LOGS_COMPRESSION=zstd` (`Content-Encoding: zstd`), using `github.com/klauspost/compress`.
+
+### Changed
+
+- The OTLP/gRPC client now fails `Start` with an error when zstd compression is requested instead of silently exporting uncompressed. gRPC still supports no compression only; use the HTTP client for compressed exports.
+
 ## [v0.6.0] 2025-02-11
 
 ### Changed
